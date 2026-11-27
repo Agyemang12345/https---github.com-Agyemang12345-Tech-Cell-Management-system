@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Technical Cell - Job Cards</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">TC</div>
+        <div>
+          <strong>Technical Cell</strong>
+          <span>Maintenance Records</span>
+        </div>
+      </div>
+      <nav>
+        <a class="active" data-view="jobs" href="#"><span>▦</span> Job Cards</a>
+        <a data-view="equipment" href="#"><span>◇</span> Equipment</a>
+        <a data-view="records" href="#"><span>◎</span> Records</a>
+      </nav>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Burma Military Camp</p>
+          <h1>Job Cards</h1>
+        </div>
+        <button class="primary" id="openModal">+ New Job Card</button>
+      </header>
+
+      <section class="filters">
+        <label class="search">
+          <span>⌕</span>
+          <input id="search" type="search" placeholder="Search job card, equipment or complainant" />
+        </label>
+        <select id="statusFilter" aria-label="Filter by status">
+          <option value="">All statuses</option>
+          <option>Open</option>
+          <option>In Progress</option>
+          <option>Completed</option>
+          <option>Collected</option>
+        </select>
+      </section>
+
+      <section class="stats" id="stats"></section>
+      <section class="card-table">
+        <div class="table-heading">
+          <span>Job Card</span>
+          <span>Equipment</span>
+          <span>Complainant</span>
+          <span>Received</span>
+          <span>Status</span>
+        </div>
+        <div id="jobList"></div>
+      </section>
+    </main>
+
+    <dialog id="jobModal">
+      <form id="jobForm">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">Maintenance request</p>
+            <h2>New Job Card</h2>
+          </div>
+          <button type="button" class="icon-button" id="closeModal" aria-label="Close">×</button>
+        </div>
+        <div class="form-grid">
+          <label>Job card number<input id="jobCardNumber" readonly /></label>
+          <label>Complainant name<input name="complainant" required /></label>
+          <label>Service number<input name="serviceNumber" /></label>
+          <label>Equipment type
+            <select name="equipmentType" required>
+              <option value="">Select type</option>
+              <option>Desktop Computer</option>
+              <option>Laptop Computer</option>
+              <option>Printer</option>
+              <option>Photocopier</option>
+            </select>
+          </label>
+          <label>Brand / Model<input name="equipment" required placeholder="e.g. HP LaserJet P1102" /></label>
+          <label>Serial number<input name="serialNumber" /></label>
+          <label>Status
+            <select name="status">
+              <option>Open</option>
+              <option>In Progress</option>
+              <option>Completed</option>
+              <option>Collected</option>
+            </select>
+          </label>
+          <label class="full">Complaint<textarea name="complaint" rows="4" required placeholder="Describe the problem"></textarea></label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary" id="cancelModal">Cancel</button>
+          <button type="submit" class="primary">Create Job Card</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="equipmentModal">
+      <form id="equipmentForm">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">Equipment inventory</p>
+            <h2>New Equipment</h2>
+          </div>
+          <button type="button" class="icon-button" id="closeEquipmentModal" aria-label="Close">×</button>
+        </div>
+        <div class="form-grid">
+          <label>Asset tag<input name="assetTag" required placeholder="e.g. TC-001" /></label>
+          <label>Equipment type
+            <select name="type" required>
+              <option value="">Select type</option>
+              <option>Desktop Computer</option>
+              <option>Laptop Computer</option>
+              <option>Printer</option>
+              <option>Photocopier</option>
+              <option>Network Equipment</option>
+            </select>
+          </label>
+          <label>Brand / Model<input name="name" required /></label>
+          <label>Serial number<input name="serialNumber" /></label>
+          <label>Location<input name="location" required placeholder="e.g. Accounts Office" /></label>
+          <label>Condition
+            <select name="condition">
+              <option>Good</option>
+              <option>Fair</option>
+              <option>Needs Repair</option>
+              <option>Not Operational</option>
+            </select>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary" id="cancelEquipmentModal">Cancel</button>
+          <button type="submit" class="primary">Add Equipment</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="app.js"></script>
+  </body>
+</html>
