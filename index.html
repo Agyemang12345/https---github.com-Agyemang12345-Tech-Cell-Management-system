@@ -19,6 +19,7 @@
         <a class="active" data-view="jobs" href="#"><span>▦</span> Job Cards</a>
         <a data-view="equipment" href="#"><span>◇</span> Equipment</a>
         <a data-view="records" href="#"><span>◎</span> Records</a>
+        <a data-view="signout" href="#"><span>↗</span> Sign Out</a>
       </nav>
     </aside>
 
@@ -31,7 +32,7 @@
         <button class="primary" id="openModal">+ New Job Card</button>
       </header>
 
-      <section class="filters">
+      <section class="filters" id="viewFilters">
         <label class="search">
           <span>⌕</span>
           <input id="search" type="search" placeholder="Search job card, equipment or complainant" />
@@ -46,7 +47,7 @@
       </section>
 
       <section class="stats" id="stats"></section>
-      <section class="card-table">
+      <section class="card-table" id="viewTable">
         <div class="table-heading">
           <span>Job Card</span>
           <span>Equipment</span>
@@ -55,6 +56,39 @@
           <span>Status</span>
         </div>
         <div id="jobList"></div>
+      </section>
+
+      <section id="signoutPage" class="signout-page" hidden>
+        <div class="signout-intro">
+          <p class="eyebrow">Equipment handover</p>
+          <h2>Complete and sign out a job card</h2>
+          <p>Record the technician's work and the person receiving the repaired equipment.</p>
+        </div>
+        <p id="signoutMessage" class="signout-message" aria-live="polite"></p>
+        <form id="signoutForm">
+          <div class="form-grid">
+            <label class="full">Job card
+              <select name="jobId" id="signoutJob" required>
+                <option value="">Select a job card</option>
+              </select>
+            </label>
+            <div class="full signout-job-summary" id="signoutJobSummary">Choose a job card to view its equipment and complaint.</div>
+            <label>Assigned technician(s)<input name="assignedTechnicians" required /></label>
+            <label>Signed out by (technician)<input name="signedOutBy" required /></label>
+            <label class="full">Diagnosis<textarea name="diagnosis" rows="3" required></textarea></label>
+            <label class="full">Action taken<textarea name="actionTaken" rows="3" required></textarea></label>
+            <label>Date and time<input name="signOutDateTime" id="signOutDateTime" type="datetime-local" required /></label>
+            <label>Receiver service number<input name="receiverServiceNumber" /></label>
+            <label>Receiver rank<input name="receiverRank" /></label>
+            <label>Receiver name<input name="receiverName" required /></label>
+            <label>Receiver unit<input name="receiverUnit" /></label>
+            <label>Receiver contact phone<input name="receiverContactPhone" type="tel" /></label>
+            <label class="full">Collection remarks<textarea name="collectionRemarks" rows="2"></textarea></label>
+          </div>
+          <div class="modal-actions signout-actions">
+            <button type="submit" class="primary">Save Sign Out</button>
+          </div>
+        </form>
       </section>
     </main>
 
@@ -69,8 +103,12 @@
         </div>
         <div class="form-grid">
           <label>Job card number<input id="jobCardNumber" readonly /></label>
+          <label>Date<input name="receivedDate" type="date" required /></label>
           <label>Complainant name<input name="complainant" required /></label>
           <label>Service number<input name="serviceNumber" /></label>
+          <label>Rank<input name="rank" /></label>
+          <label>Unit<input name="unit" /></label>
+          <label>Contact phone number<input name="contactPhone" type="tel" /></label>
           <label>Equipment type
             <select name="equipmentType" required>
               <option value="">Select type</option>
@@ -78,10 +116,27 @@
               <option>Laptop Computer</option>
               <option>Printer</option>
               <option>Photocopier</option>
+              <option>Network Equipment</option>
+              <option>Accessories</option>
             </select>
           </label>
           <label>Brand / Model<input name="equipment" required placeholder="e.g. HP LaserJet P1102" /></label>
           <label>Serial number<input name="serialNumber" /></label>
+          <label>DVD / CD-ROM
+            <select name="dvdCdRom"><option>No</option><option>Yes</option></select>
+          </label>
+          <label>Memory type
+            <select name="memoryType"><option value="">Select type</option><option>DDR</option><option>DDR2</option><option>DDR3</option><option>DDR4</option><option>DDR5</option></select>
+          </label>
+          <label>Memory size<input name="memorySize" placeholder="e.g. 8GB" /></label>
+          <label>HDD type
+            <select name="hddType"><option value="">Select type</option><option>SATA</option><option>IDE</option><option>SSD</option><option>NVMe</option></select>
+          </label>
+          <label>HDD size<input name="hddSize" placeholder="e.g. 500GB" /></label>
+          <label>Printer cartridge present
+            <select name="cartridgePresent"><option>No</option><option>Yes</option></select>
+          </label>
+          <label>Cartridge type<input name="cartridgeType" /></label>
           <label>Status
             <select name="status">
               <option>Open</option>

@@ -2,6 +2,8 @@ const modal = document.querySelector("#jobModal");
 const form = document.querySelector("#jobForm");
 const equipmentModal = document.querySelector("#equipmentModal");
 const equipmentForm = document.querySelector("#equipmentForm");
+const signoutForm = document.querySelector("#signoutForm");
+const signoutJob = document.querySelector("#signoutJob");
 const jobList = document.querySelector("#jobList");
 const stats = document.querySelector("#stats");
 const search = document.querySelector("#search");
@@ -9,6 +11,10 @@ const statusFilter = document.querySelector("#statusFilter");
 const jobCardNumber = document.querySelector("#jobCardNumber");
 const openModalButton = document.querySelector("#openModal");
 const pageTitle = document.querySelector(".topbar h1");
+const viewFilters = document.querySelector("#viewFilters");
+const viewStats = document.querySelector("#stats");
+const viewTable = document.querySelector("#viewTable");
+const signoutPage = document.querySelector("#signoutPage");
 
 const seedJobs = [
   { id: "JC-2026-001", complainant: "Cpl. Mensah", serviceNumber: "A/1234", equipmentType: "Desktop Computer", equipment: "Dell OptiPlex 7020", serialNumber: "DL-88291", complaint: "Computer does not start", status: "In Progress", received: "26 Nov 2026" },
@@ -95,7 +101,7 @@ function renderJobs() {
       <div>${escapeHtml(job.complainant)}<br><small>${escapeHtml(job.serviceNumber || "No service number")}</small></div>
       <div>${escapeHtml(job.received)}</div>
       <select class="status ${statusClass(job.status)}" data-id="${escapeHtml(job.id)}" aria-label="Status for ${escapeHtml(job.id)}">
-        ${["Open", "In Progress", "Completed", "Collected"].map(status =>
+        ${["Open", "In Progress", "Completed", ...(job.status === "Collected" ? ["Collected"] : [])].map(status =>
           `<option${status === job.status ? " selected" : ""}>${status}</option>`
         ).join("")}
       </select>
@@ -165,20 +171,58 @@ function renderRecords() {
       <div>${escapeHtml(job.complainant)}<br><small>${escapeHtml(job.serviceNumber || "")}</small></div>
       <div>${escapeHtml(job.complaint)}</div>
       <div>${escapeHtml(job.received)}</div>
-      <div><span class="pill ${statusClass(job.status)}">${escapeHtml(job.status)}</span></div>
+      <div><span class="pill ${statusClass(job.status)}">${escapeHtml(job.status)}</span><br><button type="button" class="record-print" data-print="${escapeHtml(job.id)}">Print card</button></div>
     </div>
   `).join("");
 }
 
+function renderSignOut() {
+  const selectedId = signoutJob.value;
+  const availableJobs = jobs.filter(job => !job.signOutDateTime && job.status !== "Collected");
+  signoutJob.innerHTML = '<option value="">Select a job card</option>' + availableJobs.map(job =>
+    `<option value="${escapeHtml(job.id)}">${escapeHtml(job.id)} - ${escapeHtml(job.equipment)}</option>`
+  ).join("");
+  if (availableJobs.some(job => job.id === selectedId)) signoutJob.value = selectedId;
+  document.querySelector("#signOutDateTime").value = getLocalDateTime();
+  updateSignOutSummary();
+}
+
+function updateSignOutSummary() {
+  const job = jobs.find(item => item.id === signoutJob.value);
+  const summary = document.querySelector("#signoutJobSummary");
+  if (!job) {
+    summary.textContent = jobs.some(item => !item.signOutDateTime && item.status !== "Collected")
+      ? "Choose a job card to view its equipment and complaint."
+      : "There are no job cards waiting to be signed out.";
+    return;
+  }
+  summary.textContent = `${job.equipmentType} - ${job.equipment} | Serial: ${job.serialNumber || "Not recorded"} | Complaint: ${job.complaint}`;
+}
+
+function getLocalDateTime() {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+
 function render() {
+  const isSignOut = currentView === "signout";
+  viewFilters.hidden = isSignOut;
+  viewStats.hidden = isSignOut;
+  viewTable.hidden = isSignOut;
+  signoutPage.hidden = !isSignOut;
+
   if (currentView === "equipment") renderEquipment();
   else if (currentView === "records") renderRecords();
+  else if (isSignOut) renderSignOut();
   else renderJobs();
 }
 
 function setView(view) {
   currentView = view;
   search.value = "";
+  openModalButton.hidden = view === "signout";
+  document.querySelector("#signoutMessage").textContent = "";
   statusFilter.innerHTML = '<option value="">All statuses</option>';
   document.querySelectorAll("nav a").forEach(link =>
     link.classList.toggle("active", link.dataset.view === view)
@@ -194,9 +238,14 @@ function setView(view) {
     openModalButton.textContent = "Export Records";
     search.placeholder = "Search complainant, equipment or record";
     statusFilter.innerHTML = '<option value="">All statuses</option><option>Open</option><option>In Progress</option><option>Completed</option><option>Collected</option>';
+  } else if (view === "signout") {
+    pageTitle.textContent = "Equipment Sign Out";
+    openModalButton.hidden = true;
+    search.placeholder = "Search job cards";
   } else {
     pageTitle.textContent = "Job Cards";
     openModalButton.textContent = "+ New Job Card";
+    openModalButton.hidden = false;
     search.placeholder = "Search job card, equipment or complainant";
     statusFilter.innerHTML = '<option value="">All statuses</option><option>Open</option><option>In Progress</option><option>Completed</option><option>Collected</option>';
   }
@@ -204,8 +253,8 @@ function setView(view) {
 }
 
 function exportRecords() {
-  const columns = ["Job Card", "Complainant", "Service Number", "Equipment Type", "Equipment", "Serial Number", "Complaint", "Status", "Received"];
-  const rows = jobs.map(job => [job.id, job.complainant, job.serviceNumber, job.equipmentType, job.equipment, job.serialNumber, job.complaint, job.status, job.received]);
+  const columns = ["Job Card", "Received", "Complainant", "Rank", "Service Number", "Unit", "Contact Phone", "Equipment Type", "Equipment", "Serial Number", "DVD/CD-ROM", "Memory Type", "Memory Size", "HDD Type", "HDD Size", "Cartridge Present", "Cartridge Type", "Complaint", "Diagnosis", "Action Taken", "Assigned Technicians", "Signed Out By", "Sign Out Date/Time", "Receiver Name", "Receiver Rank", "Receiver Service Number", "Receiver Unit", "Receiver Contact Phone", "Collection Remarks", "Status"];
+  const rows = jobs.map(job => [job.id, job.received, job.complainant, job.rank, job.serviceNumber, job.unit, job.contactPhone, job.equipmentType, job.equipment, job.serialNumber, job.dvdCdRom, job.memoryType, job.memorySize, job.hddType, job.hddSize, job.cartridgePresent, job.cartridgeType, job.complaint, job.diagnosis, job.actionTaken, job.assignedTechnicians, job.signedOutBy, job.signOutDateTime, job.receiverName, job.receiverRank, job.receiverServiceNumber, job.receiverUnit, job.receiverContactPhone, job.collectionRemarks, job.status]);
   const csv = [columns, ...rows].map(row =>
     row.map(value => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")
   ).join("\n");
@@ -217,11 +266,51 @@ function exportRecords() {
   URL.revokeObjectURL(url);
 }
 
+function printJobCard(job) {
+  const printWindow = window.open("", "_blank", "width=900,height=700");
+  if (!printWindow) return;
+  const sections = [
+    ["Job card number", job.id],
+    ["Date", job.received],
+    ["Complainant", job.complainant],
+    ["Service number", job.serviceNumber],
+    ["Rank", job.rank],
+    ["Unit", job.unit],
+    ["Contact phone", job.contactPhone],
+    ["Equipment type", job.equipmentType],
+    ["Brand / Model", job.equipment],
+    ["Serial number", job.serialNumber],
+    ["DVD / CD-ROM", job.dvdCdRom],
+    ["Memory type", job.memoryType],
+    ["Memory size", job.memorySize],
+    ["HDD type", job.hddType],
+    ["HDD size", job.hddSize],
+    ["Cartridge present", job.cartridgePresent],
+    ["Cartridge type", job.cartridgeType],
+    ["Assigned technicians", job.assignedTechnicians]
+  ];
+  const rows = sections.map(([label, value]) =>
+    `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value || "-")}</td></tr>`
+  ).join("");
+
+  printWindow.document.write(`<!doctype html><html><head><title>${escapeHtml(job.id)}</title>
+    <style>body{font-family:Arial,sans-serif;color:#111;padding:24px}h1{font-size:20px;text-align:center;text-transform:uppercase}table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #777;padding:7px;text-align:left}th{width:28%;background:#eee}.section{border:1px solid #777;padding:10px;margin:12px 0}.section h2{font-size:14px;margin:0 0 8px;text-transform:uppercase}@media print{button{display:none}}</style>
+    </head><body><h1>GHQ DIT Technical Department - Computer Maintenance / Repair Form</h1><table>${rows}</table>
+    <div class="section"><h2>Complaint</h2>${escapeHtml(job.complaint || "-")}</div>
+    <div class="section"><h2>Diagnosis</h2>${escapeHtml(job.diagnosis || "-")}</div>
+    <div class="section"><h2>Action taken</h2>${escapeHtml(job.actionTaken || "-")}</div>
+    <table><tr><th>Assigned technicians</th><td>${escapeHtml(job.assignedTechnicians || "-")}</td></tr><tr><th>Signed out by</th><td>${escapeHtml(job.signedOutBy || "-")}</td></tr><tr><th>Date and time</th><td>${escapeHtml(job.signOutDateTime || "-")}</td></tr><tr><th>Receiver</th><td>${escapeHtml([job.receiverRank, job.receiverName, job.receiverServiceNumber, job.receiverUnit].filter(Boolean).join(" / ") || "-")}</td></tr><tr><th>Receiver phone</th><td>${escapeHtml(job.receiverContactPhone || "-")}</td></tr><tr><th>Collection remarks</th><td>${escapeHtml(job.collectionRemarks || "-")}</td></tr></table>
+    <button onclick="window.print()">Print Job Card</button></body></html>`);
+  printWindow.document.close();
+}
+
 openModalButton.addEventListener("click", () => {
   if (currentView === "equipment") equipmentModal.showModal();
   else if (currentView === "records") exportRecords();
   else {
     jobCardNumber.value = getNextJobCardNumber();
+    const receivedDate = document.querySelector('[name="receivedDate"]');
+    receivedDate.value = new Date().toISOString().slice(0, 10);
     modal.showModal();
   }
 });
@@ -244,16 +333,35 @@ form.addEventListener("submit", event => {
   event.preventDefault();
   const data = new FormData(form);
   const now = new Date();
+  const receivedDate = data.get("receivedDate");
+  let received = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  if (receivedDate) {
+    const parts = receivedDate.split("-").map(Number);
+    received = new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  }
   jobs.unshift({
     id: getNextJobCardNumber(),
     complainant: data.get("complainant"),
     serviceNumber: data.get("serviceNumber"),
+    rank: data.get("rank"),
+    unit: data.get("unit"),
+    contactPhone: data.get("contactPhone"),
     equipmentType: data.get("equipmentType"),
     equipment: data.get("equipment"),
     serialNumber: data.get("serialNumber"),
+    dvdCdRom: data.get("dvdCdRom"),
+    memoryType: data.get("memoryType"),
+    memorySize: data.get("memorySize"),
+    hddType: data.get("hddType"),
+    hddSize: data.get("hddSize"),
+    cartridgePresent: data.get("cartridgePresent"),
+    cartridgeType: data.get("cartridgeType"),
+    assignedTechnicians: data.get("assignedTechnicians"),
     complaint: data.get("complaint"),
+    diagnosis: data.get("diagnosis"),
+    actionTaken: data.get("actionTaken"),
     status: data.get("status"),
-    received: now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+    received
   });
   save();
   form.reset();
@@ -280,6 +388,36 @@ equipmentForm.addEventListener("submit", event => {
   render();
 });
 
+signoutJob.addEventListener("change", updateSignOutSummary);
+
+signoutForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const data = new FormData(signoutForm);
+  const job = jobs.find(item => item.id === data.get("jobId"));
+  if (!job || job.signOutDateTime || job.status === "Collected") {
+    document.querySelector("#signoutMessage").textContent = "This job card is no longer available for sign out.";
+    renderSignOut();
+    return;
+  }
+
+  job.assignedTechnicians = data.get("assignedTechnicians");
+  job.signedOutBy = data.get("signedOutBy");
+  job.diagnosis = data.get("diagnosis");
+  job.actionTaken = data.get("actionTaken");
+  job.signOutDateTime = data.get("signOutDateTime");
+  job.receiverServiceNumber = data.get("receiverServiceNumber");
+  job.receiverRank = data.get("receiverRank");
+  job.receiverName = data.get("receiverName");
+  job.receiverUnit = data.get("receiverUnit");
+  job.receiverContactPhone = data.get("receiverContactPhone");
+  job.collectionRemarks = data.get("collectionRemarks");
+  job.status = "Collected";
+  save();
+  signoutForm.reset();
+  document.querySelector("#signoutMessage").textContent = `Job card ${job.id} has been signed out and recorded.`;
+  render();
+});
+
 jobList.addEventListener("change", event => {
   if (!event.target.matches("select.status")) return;
   const job = jobs.find(item => item.id === event.target.dataset.id);
@@ -287,6 +425,13 @@ jobList.addEventListener("change", event => {
   job.status = event.target.value;
   save();
   render();
+});
+
+jobList.addEventListener("click", event => {
+  const button = event.target.closest("[data-print]");
+  if (!button) return;
+  const job = jobs.find(item => item.id === button.dataset.print);
+  if (job) printJobCard(job);
 });
 
 render();
