@@ -15,11 +15,12 @@ const viewFilters = document.querySelector("#viewFilters");
 const viewStats = document.querySelector("#stats");
 const viewTable = document.querySelector("#viewTable");
 const signoutPage = document.querySelector("#signoutPage");
+const dashboardPage = document.querySelector("#dashboardPage");
 
 const seedJobs = [
-  { id: "JC-2026-001", complainant: "Cpl. Mensah", serviceNumber: "A/1234", equipmentType: "Desktop Computer", equipment: "Dell OptiPlex 7020", serialNumber: "DL-88291", complaint: "Computer does not start", status: "In Progress", received: "26 Nov 2026" },
-  { id: "JC-2026-002", complainant: "Sgt. Owusu", serviceNumber: "A/1180", equipmentType: "Printer", equipment: "HP LaserJet P1102", serialNumber: "VNC-4402", complaint: "Paper jam and faded print", status: "Open", received: "26 Nov 2026" },
-  { id: "JC-2026-003", complainant: "WOI. Addo", serviceNumber: "A/1072", equipmentType: "Laptop Computer", equipment: "Lenovo ThinkPad T480", serialNumber: "PF-77X1", complaint: "Battery drains quickly", status: "Completed", received: "25 Nov 2026" }
+  { id: "JC-2026-001", complainant: "Cpl. Mensah", serviceNumber: "A/1234", equipmentType: "Desktop Computer", equipment: "Dell OptiPlex 7020", serialNumber: "DL-88291", complaint: "Computer does not start", status: "In Progress", priority: "High", received: "26 Nov 2026" },
+  { id: "JC-2026-002", complainant: "Sgt. Owusu", serviceNumber: "A/1180", equipmentType: "Printer", equipment: "HP LaserJet P1102", serialNumber: "VNC-4402", complaint: "Paper jam and faded print", status: "Open", priority: "Normal", received: "26 Nov 2026" },
+  { id: "JC-2026-003", complainant: "WOI. Addo", serviceNumber: "A/1072", equipmentType: "Laptop Computer", equipment: "Lenovo ThinkPad T480", serialNumber: "PF-77X1", complaint: "Battery drains quickly", status: "Completed", priority: "Normal", received: "25 Nov 2026" }
 ];
 
 const seedEquipment = [
@@ -30,7 +31,7 @@ const seedEquipment = [
 
 let jobs = JSON.parse(localStorage.getItem("technicalCellJobs")) || seedJobs;
 let equipment = JSON.parse(localStorage.getItem("technicalCellEquipment")) || seedEquipment;
-let currentView = "jobs";
+let currentView = "dashboard";
 
 function save() {
   localStorage.setItem("technicalCellJobs", JSON.stringify(jobs));
@@ -53,6 +54,11 @@ function statusClass(status) {
 
 function conditionClass(condition) {
   return `condition-${condition.toLowerCase().replaceAll(" ", "-")}`;
+}
+
+function priorityClass(priority) {
+  const normalized = ["Normal", "High", "Urgent"].includes(priority) ? priority : "Normal";
+  return `priority-${normalized.toLowerCase()}`;
 }
 
 function getNextJobCardNumber() {
@@ -79,7 +85,7 @@ function renderJobs() {
   const query = search.value.trim().toLowerCase();
   const filter = statusFilter.value;
   const visible = jobs.filter(job => {
-    const matchesText = [job.id, job.complainant, job.equipment, job.equipmentType, job.complaint, job.serialNumber]
+    const matchesText = [job.id, job.complainant, job.equipment, job.equipmentType, job.complaint, job.serialNumber, job.priority]
       .join(" ").toLowerCase().includes(query);
     return matchesText && (!filter || job.status === filter);
   });
@@ -96,7 +102,7 @@ function renderJobs() {
 
   jobList.innerHTML = visible.map(job => `
     <div class="job-row">
-      <div><div class="job-id">${escapeHtml(job.id)}</div><small>${escapeHtml(job.equipmentType)}</small></div>
+      <div><div class="job-id">${escapeHtml(job.id)}</div><small>${escapeHtml(job.equipmentType)}</small><br><span class="priority-badge ${priorityClass(job.priority)}">${escapeHtml(job.priority || "Normal")} priority</span></div>
       <div><strong>${escapeHtml(job.equipment)}</strong><br><small>${escapeHtml(job.serialNumber || "No serial number")}</small></div>
       <div>${escapeHtml(job.complainant)}<br><small>${escapeHtml(job.serviceNumber || "No service number")}</small></div>
       <div>${escapeHtml(job.received)}</div>
@@ -107,6 +113,55 @@ function renderJobs() {
       </select>
     </div>
   `).join("");
+}
+
+function renderDashboard() {
+  const openCount = jobs.filter(job => job.status === "Open").length;
+  const repairCount = jobs.filter(job => job.status === "In Progress").length;
+  const collectionCount = jobs.filter(job => job.status === "Completed").length;
+  const needsAttention = equipment.filter(item => ["Fair", "Needs Repair", "Not Operational"].includes(item.condition));
+
+  document.querySelector("#dashboardDate").textContent = new Date().toLocaleDateString(undefined, {
+    weekday: "long", day: "numeric", month: "long", year: "numeric"
+  });
+  document.querySelector("#dashboardStats").innerHTML = [
+    { label: "Open requests", value: openCount, note: "Waiting to be assigned", tint: "#fff2d9" },
+    { label: "In repair", value: repairCount, note: "Currently being worked on", tint: "#dceef8" },
+    { label: "Ready for collection", value: collectionCount, note: "Repair completed", tint: "#dcefe3" },
+    { label: "Assets needing attention", value: needsAttention.length, note: "Fair or needs repair", tint: "#f8dddd" }
+  ].map(item => `
+    <article class="dashboard-stat" style="--stat-tint:${item.tint}">
+      <span>${item.label}</span><strong>${item.value}</strong><small>${item.note}</small>
+    </article>
+  `).join("");
+
+  const recentJobs = jobs.slice(0, 5);
+  document.querySelector("#recentJobs").innerHTML = recentJobs.length
+    ? recentJobs.map(job => `
+      <div class="dashboard-row">
+        <div class="dashboard-row-main">
+          <strong>${escapeHtml(job.id)} · ${escapeHtml(job.equipment)}</strong>
+          <small>${escapeHtml(job.complainant)} · ${escapeHtml(job.received)}</small>
+        </div>
+        <div class="dashboard-row-meta">
+          <span class="priority-badge ${priorityClass(job.priority)}">${escapeHtml(job.priority || "Normal")}</span>
+          <span class="pill ${statusClass(job.status)}">${escapeHtml(job.status)}</span>
+        </div>
+      </div>
+    `).join("")
+    : '<div class="dashboard-empty">No job cards have been created yet.</div>';
+
+  document.querySelector("#attentionEquipment").innerHTML = needsAttention.length
+    ? needsAttention.slice(0, 5).map(item => `
+      <div class="dashboard-row">
+        <div class="dashboard-row-main">
+          <strong>${escapeHtml(item.name)}</strong>
+          <small>${escapeHtml(item.assetTag)} · ${escapeHtml(item.location)}</small>
+        </div>
+        <span class="pill ${conditionClass(item.condition)}">${escapeHtml(item.condition)}</span>
+      </div>
+    `).join("")
+    : '<div class="dashboard-empty">All recorded equipment is in good condition.</div>';
 }
 
 function renderEquipment() {
@@ -207,12 +262,15 @@ function getLocalDateTime() {
 
 function render() {
   const isSignOut = currentView === "signout";
-  viewFilters.hidden = isSignOut;
-  viewStats.hidden = isSignOut;
-  viewTable.hidden = isSignOut;
+  const isDashboard = currentView === "dashboard";
+  viewFilters.hidden = isSignOut || isDashboard;
+  viewStats.hidden = isSignOut || isDashboard;
+  viewTable.hidden = isSignOut || isDashboard;
   signoutPage.hidden = !isSignOut;
+  dashboardPage.hidden = !isDashboard;
 
-  if (currentView === "equipment") renderEquipment();
+  if (isDashboard) renderDashboard();
+  else if (currentView === "equipment") renderEquipment();
   else if (currentView === "records") renderRecords();
   else if (isSignOut) renderSignOut();
   else renderJobs();
@@ -242,6 +300,10 @@ function setView(view) {
     pageTitle.textContent = "Equipment Sign Out";
     openModalButton.hidden = true;
     search.placeholder = "Search job cards";
+  } else if (view === "dashboard") {
+    pageTitle.textContent = "Dashboard";
+    openModalButton.textContent = "+ New Job Card";
+    search.placeholder = "Search job card, equipment or complainant";
   } else {
     pageTitle.textContent = "Job Cards";
     openModalButton.textContent = "+ New Job Card";
@@ -253,8 +315,8 @@ function setView(view) {
 }
 
 function exportRecords() {
-  const columns = ["Job Card", "Received", "Complainant", "Rank", "Service Number", "Unit", "Contact Phone", "Equipment Type", "Equipment", "Serial Number", "DVD/CD-ROM", "Memory Type", "Memory Size", "HDD Type", "HDD Size", "Cartridge Present", "Cartridge Type", "Complaint", "Diagnosis", "Action Taken", "Assigned Technicians", "Signed Out By", "Sign Out Date/Time", "Receiver Name", "Receiver Rank", "Receiver Service Number", "Receiver Unit", "Receiver Contact Phone", "Collection Remarks", "Status"];
-  const rows = jobs.map(job => [job.id, job.received, job.complainant, job.rank, job.serviceNumber, job.unit, job.contactPhone, job.equipmentType, job.equipment, job.serialNumber, job.dvdCdRom, job.memoryType, job.memorySize, job.hddType, job.hddSize, job.cartridgePresent, job.cartridgeType, job.complaint, job.diagnosis, job.actionTaken, job.assignedTechnicians, job.signedOutBy, job.signOutDateTime, job.receiverName, job.receiverRank, job.receiverServiceNumber, job.receiverUnit, job.receiverContactPhone, job.collectionRemarks, job.status]);
+  const columns = ["Job Card", "Received", "Complainant", "Rank", "Service Number", "Unit", "Contact Phone", "Equipment Type", "Equipment", "Serial Number", "Priority", "DVD/CD-ROM", "Memory Type", "Memory Size", "HDD Type", "HDD Size", "Cartridge Present", "Cartridge Type", "Complaint", "Diagnosis", "Action Taken", "Assigned Technicians", "Signed Out By", "Sign Out Date/Time", "Receiver Name", "Receiver Rank", "Receiver Service Number", "Receiver Unit", "Receiver Contact Phone", "Collection Remarks", "Status"];
+  const rows = jobs.map(job => [job.id, job.received, job.complainant, job.rank, job.serviceNumber, job.unit, job.contactPhone, job.equipmentType, job.equipment, job.serialNumber, job.priority || "Normal", job.dvdCdRom, job.memoryType, job.memorySize, job.hddType, job.hddSize, job.cartridgePresent, job.cartridgeType, job.complaint, job.diagnosis, job.actionTaken, job.assignedTechnicians, job.signedOutBy, job.signOutDateTime, job.receiverName, job.receiverRank, job.receiverServiceNumber, job.receiverUnit, job.receiverContactPhone, job.collectionRemarks, job.status]);
   const csv = [columns, ...rows].map(row =>
     row.map(value => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")
   ).join("\n");
@@ -280,6 +342,7 @@ function printJobCard(job) {
     ["Equipment type", job.equipmentType],
     ["Brand / Model", job.equipment],
     ["Serial number", job.serialNumber],
+    ["Priority", job.priority || "Normal"],
     ["DVD / CD-ROM", job.dvdCdRom],
     ["Memory type", job.memoryType],
     ["Memory size", job.memorySize],
@@ -329,6 +392,11 @@ document.querySelectorAll("nav a").forEach(link =>
   })
 );
 
+dashboardPage.addEventListener("click", event => {
+  const button = event.target.closest("[data-dashboard-view]");
+  if (button) setView(button.dataset.dashboardView);
+});
+
 form.addEventListener("submit", event => {
   event.preventDefault();
   const data = new FormData(form);
@@ -349,6 +417,7 @@ form.addEventListener("submit", event => {
     equipmentType: data.get("equipmentType"),
     equipment: data.get("equipment"),
     serialNumber: data.get("serialNumber"),
+    priority: data.get("priority"),
     dvdCdRom: data.get("dvdCdRom"),
     memoryType: data.get("memoryType"),
     memorySize: data.get("memorySize"),

@@ -16,7 +16,8 @@
         </div>
       </div>
       <nav>
-        <a class="active" data-view="jobs" href="#"><span>▦</span> Job Cards</a>
+        <a class="active" data-view="dashboard" href="#"><span>⌂</span> Dashboard</a>
+        <a data-view="jobs" href="#"><span>▦</span> Job Cards</a>
         <a data-view="equipment" href="#"><span>◇</span> Equipment</a>
         <a data-view="records" href="#"><span>◎</span> Records</a>
         <a data-view="signout" href="#"><span>↗</span> Sign Out</a>
@@ -27,12 +28,40 @@
       <header class="topbar">
         <div>
           <p class="eyebrow">Burma Military Camp</p>
-          <h1>Job Cards</h1>
+          <h1>Dashboard</h1>
         </div>
         <button class="primary" id="openModal">+ New Job Card</button>
       </header>
 
-      <section class="filters" id="viewFilters">
+      <section class="dashboard-page" id="dashboardPage">
+        <div class="dashboard-intro">
+          <div>
+            <p class="eyebrow">Maintenance overview</p>
+            <h2>Work at a glance</h2>
+            <p>Track repair requests and equipment that needs attention.</p>
+          </div>
+          <span class="dashboard-date" id="dashboardDate"></span>
+        </div>
+        <section class="dashboard-stats" id="dashboardStats" aria-label="Maintenance summary"></section>
+        <div class="dashboard-panels">
+          <section class="dashboard-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">Latest activity</p><h3>Recent job cards</h3></div>
+              <button type="button" class="text-button" data-dashboard-view="jobs">View all</button>
+            </div>
+            <div id="recentJobs"></div>
+          </section>
+          <section class="dashboard-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">Asset health</p><h3>Needs attention</h3></div>
+              <button type="button" class="text-button" data-dashboard-view="equipment">View equipment</button>
+            </div>
+            <div id="attentionEquipment"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="filters" id="viewFilters" hidden>
         <label class="search">
           <span>⌕</span>
           <input id="search" type="search" placeholder="Search job card, equipment or complainant" />
@@ -46,8 +75,8 @@
         </select>
       </section>
 
-      <section class="stats" id="stats"></section>
-      <section class="card-table" id="viewTable">
+      <section class="stats" id="stats" hidden></section>
+      <section class="card-table" id="viewTable" hidden>
         <div class="table-heading">
           <span>Job Card</span>
           <span>Equipment</span>
@@ -122,6 +151,13 @@
           </label>
           <label>Brand / Model<input name="equipment" required placeholder="e.g. HP LaserJet P1102" /></label>
           <label>Serial number<input name="serialNumber" /></label>
+          <label>Priority
+            <select name="priority">
+              <option>Normal</option>
+              <option>High</option>
+              <option>Urgent</option>
+            </select>
+          </label>
           <label>DVD / CD-ROM
             <select name="dvdCdRom"><option>No</option><option>Yes</option></select>
           </label>
