@@ -89,6 +89,9 @@ button, input, select, textarea { font: inherit; }
 .panel-heading h3 { margin: 4px 0 0; color: var(--navy); font-size: 16px; }
 .text-button { padding: 7px 9px; border: 0; border-radius: 5px; background: transparent; color: var(--blue); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .text-button:hover { background: var(--pale); }
+.app-notice { margin: 18px 36px 0; padding: 12px 15px; border: 1px solid #cde5d4; border-radius: 6px; background: #eaf5ee; color: #2e6843; font-size: 13px; }
+.app-notice.error { border-color: #efcaca; background: #fff0f0; color: #8b3232; }
+.app-notice.warning { border-color: #f0dfb8; background: #fff8e9; color: #80580c; }
 .dashboard-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px 20px; border-bottom: 1px solid #edf1f3; }
 .dashboard-row:last-child { border-bottom: 0; }
 .dashboard-row-main { min-width: 0; }
@@ -223,6 +226,7 @@ dialog::backdrop { background: rgba(18,38,55,.45); }
   .topbar, .filters { padding-left: 20px; padding-right: 20px; }
   .stats { padding-left: 20px; padding-right: 20px; }
   .dashboard-page { padding: 24px 20px; }
+  .app-notice { margin-left: 20px; margin-right: 20px; }
   .dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-panels { grid-template-columns: 1fr; }
   .card-table { margin-left: 20px; margin-right: 20px; }

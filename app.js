@@ -21,27 +21,11 @@ const viewStats = document.querySelector("#stats");
 const viewTable = document.querySelector("#viewTable");
 const signoutPage = document.querySelector("#signoutPage");
 const dashboardPage = document.querySelector("#dashboardPage");
+const appNotice = document.querySelector("#appNotice");
 
-const seedJobs = [
-  { id: "JC-2026-001", complainant: "Cpl. Mensah", serviceNumber: "A/1234", equipmentType: "Desktop Computer", equipment: "Dell OptiPlex 7020", serialNumber: "DL-88291", complaint: "Computer does not start", status: "In Progress", priority: "High", received: "26 Nov 2026" },
-  { id: "JC-2026-002", complainant: "Sgt. Owusu", serviceNumber: "A/1180", equipmentType: "Printer", equipment: "HP LaserJet P1102", serialNumber: "VNC-4402", complaint: "Paper jam and faded print", status: "Open", priority: "Normal", received: "26 Nov 2026" },
-  { id: "JC-2026-003", complainant: "WOI. Addo", serviceNumber: "A/1072", equipmentType: "Laptop Computer", equipment: "Lenovo ThinkPad T480", serialNumber: "PF-77X1", complaint: "Battery drains quickly", status: "Completed", priority: "Normal", received: "25 Nov 2026" }
-];
-
-const seedEquipment = [
-  { id: "EQ-001", assetTag: "TC-001", type: "Desktop Computer", name: "Dell OptiPlex 7020", serialNumber: "DL-88291", location: "Operations Office", condition: "Needs Repair" },
-  { id: "EQ-002", assetTag: "TC-002", type: "Printer", name: "HP LaserJet P1102", serialNumber: "VNC-4402", location: "Administration", condition: "Fair" },
-  { id: "EQ-003", assetTag: "TC-003", type: "Laptop Computer", name: "Lenovo ThinkPad T480", serialNumber: "PF-77X1", location: "Signalling Section", condition: "Good" }
-];
-
-let jobs = JSON.parse(localStorage.getItem("technicalCellJobs")) || seedJobs;
-let equipment = JSON.parse(localStorage.getItem("technicalCellEquipment")) || seedEquipment;
+let jobs = [];
+let equipment = [];
 let currentView = "dashboard";
-
-function save() {
-  localStorage.setItem("technicalCellJobs", JSON.stringify(jobs));
-  localStorage.setItem("technicalCellEquipment", JSON.stringify(equipment));
-}
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -64,6 +48,101 @@ function conditionClass(condition) {
 function priorityClass(priority) {
   const normalized = ["Normal", "High", "Urgent"].includes(priority) ? priority : "Normal";
   return `priority-${normalized.toLowerCase()}`;
+}
+
+async function apiRequest(url, options = {}) {
+  let response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers: {
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...options.headers
+      }
+    });
+  } catch (error) {
+    throw new Error(`Could not connect to the local record server: ${error.message}`);
+  }
+
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("The local record server returned an invalid response.");
+  }
+  if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
+  return result;
+}
+
+function readLegacyArray(key) {
+  const savedValue = localStorage.getItem(key);
+  if (savedValue === null) return [];
+  let parsed;
+  try {
+    parsed = JSON.parse(savedValue);
+  } catch {
+    throw new Error(`Saved browser data for ${key} is unreadable. It has not been removed.`);
+  }
+  if (!Array.isArray(parsed)) {
+    throw new Error(`Saved browser data for ${key} is not a record list. It has not been removed.`);
+  }
+  return parsed;
+}
+
+function showAppNotice(message, type = "") {
+  appNotice.textContent = message;
+  appNotice.className = `app-notice${type ? ` ${type}` : ""}`;
+  appNotice.hidden = !message;
+}
+
+async function initializeApp() {
+  try {
+    let data = await apiRequest("/api/data");
+    const hasLegacyData = localStorage.getItem("technicalCellJobs") !== null ||
+      localStorage.getItem("technicalCellEquipment") !== null;
+
+    if (hasLegacyData) {
+      const migration = await apiRequest("/api/migrate", {
+        method: "POST",
+        body: JSON.stringify({
+          jobs: readLegacyArray("technicalCellJobs"),
+          equipment: readLegacyArray("technicalCellEquipment")
+        })
+      });
+
+      const conflicted = migration.jobsConflicted + migration.equipmentConflicted;
+      if (conflicted) {
+        showAppNotice(
+          `${conflicted} browser record(s) conflict with SQLite records. They were not overwritten, and the original browser data has been retained.`,
+          "warning"
+        );
+      } else {
+        localStorage.removeItem("technicalCellJobs");
+        localStorage.removeItem("technicalCellEquipment");
+        const totalImported = migration.jobsImported + migration.equipmentImported;
+        const totalSkipped = migration.jobsSkipped + migration.equipmentSkipped;
+        showAppNotice(totalImported
+          ? `Imported ${migration.jobsImported} job card(s) and ${migration.equipmentImported} equipment record(s) into SQLite.`
+          : totalSkipped
+            ? "Browser records were already in SQLite; duplicate copies were not added."
+            : "No browser records were found to import.");
+      }
+      data = await apiRequest("/api/data");
+    }
+
+    jobs = data.jobs;
+    equipment = data.equipment;
+    render();
+  } catch (error) {
+    console.error("Could not initialize the application:", error);
+    showAppNotice(error.message, "error");
+    dashboardPage.hidden = true;
+    viewFilters.hidden = true;
+    viewStats.hidden = true;
+    viewTable.hidden = true;
+    signoutPage.hidden = true;
+    openModalButton.disabled = true;
+  }
 }
 
 function getNextJobCardNumber() {
@@ -500,7 +579,7 @@ dashboardPage.addEventListener("click", event => {
   if (button) setView(button.dataset.dashboardView);
 });
 
-form.addEventListener("submit", event => {
+form.addEventListener("submit", async event => {
   event.preventDefault();
   const data = new FormData(form);
   const now = new Date();
@@ -510,8 +589,7 @@ form.addEventListener("submit", event => {
     const parts = receivedDate.split("-").map(Number);
     received = new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
   }
-  jobs.unshift({
-    id: getNextJobCardNumber(),
+  const job = {
     complainant: data.get("complainant"),
     serviceNumber: data.get("serviceNumber"),
     rank: data.get("rank"),
@@ -528,75 +606,98 @@ form.addEventListener("submit", event => {
     hddSize: data.get("hddSize"),
     cartridgePresent: data.get("cartridgePresent"),
     cartridgeType: data.get("cartridgeType"),
-    assignedTechnicians: data.get("assignedTechnicians"),
     complaint: data.get("complaint"),
-    diagnosis: data.get("diagnosis"),
-    actionTaken: data.get("actionTaken"),
     status: data.get("status"),
     received
-  });
-  save();
-  form.reset();
-  modal.close();
-  render();
+  };
+  try {
+    const savedJob = await apiRequest("/api/jobs", {
+      method: "POST",
+      body: JSON.stringify(job)
+    });
+    jobs.unshift(savedJob);
+    showAppNotice("");
+    form.reset();
+    modal.close();
+    render();
+  } catch (error) {
+    showAppNotice(error.message, "error");
+  }
 });
 
-equipmentForm.addEventListener("submit", event => {
+equipmentForm.addEventListener("submit", async event => {
   event.preventDefault();
   const data = new FormData(equipmentForm);
-  const nextNumber = equipment.length + 1;
-  equipment.unshift({
-    id: `EQ-${String(nextNumber).padStart(3, "0")}`,
+  const item = {
     assetTag: data.get("assetTag"),
     type: data.get("type"),
     name: data.get("name"),
     serialNumber: data.get("serialNumber"),
     location: data.get("location"),
     condition: data.get("condition")
-  });
-  save();
-  equipmentForm.reset();
-  equipmentModal.close();
-  render();
+  };
+  try {
+    const savedItem = await apiRequest("/api/equipment", {
+      method: "POST",
+      body: JSON.stringify(item)
+    });
+    equipment.unshift(savedItem);
+    showAppNotice("");
+    equipmentForm.reset();
+    equipmentModal.close();
+    render();
+  } catch (error) {
+    showAppNotice(error.message, "error");
+  }
 });
 
 signoutJob.addEventListener("change", updateSignOutSummary);
 
-signoutForm.addEventListener("submit", event => {
+signoutForm.addEventListener("submit", async event => {
   event.preventDefault();
   const data = new FormData(signoutForm);
-  const job = jobs.find(item => item.id === data.get("jobId"));
+  const jobId = data.get("jobId");
+  const job = jobs.find(item => item.id === jobId);
   if (!job || job.signOutDateTime || job.status === "Collected") {
     document.querySelector("#signoutMessage").textContent = "This job card is no longer available for sign out.";
     renderSignOut();
     return;
   }
 
-  job.assignedTechnicians = data.get("assignedTechnicians");
-  job.signedOutBy = data.get("signedOutBy");
-  job.diagnosis = data.get("diagnosis");
-  job.actionTaken = data.get("actionTaken");
-  job.signOutDateTime = data.get("signOutDateTime");
-  job.receiverServiceNumber = data.get("receiverServiceNumber");
-  job.receiverRank = data.get("receiverRank");
-  job.receiverName = data.get("receiverName");
-  job.receiverUnit = data.get("receiverUnit");
-  job.receiverContactPhone = data.get("receiverContactPhone");
-  job.collectionRemarks = data.get("collectionRemarks");
-  job.status = "Collected";
-  save();
-  signoutForm.reset();
-  document.querySelector("#signoutMessage").textContent = `Job card ${job.id} has been signed out and recorded.`;
-  render();
+  const details = Object.fromEntries(data.entries());
+  delete details.jobId;
+  try {
+    const updatedJob = await apiRequest(`/api/jobs/${encodeURIComponent(jobId)}/signout`, {
+      method: "POST",
+      body: JSON.stringify(details)
+    });
+    const jobIndex = jobs.findIndex(item => item.id === jobId);
+    jobs[jobIndex] = updatedJob;
+    showAppNotice("");
+    signoutForm.reset();
+    document.querySelector("#signoutMessage").textContent = `Job card ${updatedJob.id} has been signed out and recorded.`;
+    render();
+  } catch (error) {
+    showAppNotice(error.message, "error");
+  }
 });
 
-jobList.addEventListener("change", event => {
+jobList.addEventListener("change", async event => {
   if (!event.target.matches("select.status")) return;
   const job = jobs.find(item => item.id === event.target.dataset.id);
   if (!job) return;
-  job.status = event.target.value;
-  save();
-  render();
+  try {
+    const updatedJob = await apiRequest(`/api/jobs/${encodeURIComponent(job.id)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: event.target.value })
+    });
+    Object.assign(job, updatedJob);
+    showAppNotice("");
+    render();
+  } catch (error) {
+    showAppNotice(error.message, "error");
+    render();
+  }
 });
 
 jobList.addEventListener("click", event => {
@@ -606,4 +707,4 @@ jobList.addEventListener("click", event => {
   if (job) printJobCard(job);
 });
 
-render();
+initializeApp();
