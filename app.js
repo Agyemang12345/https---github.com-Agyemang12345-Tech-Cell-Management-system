@@ -4,6 +4,11 @@ const equipmentModal = document.querySelector("#equipmentModal");
 const equipmentForm = document.querySelector("#equipmentForm");
 const signoutForm = document.querySelector("#signoutForm");
 const signoutJob = document.querySelector("#signoutJob");
+const assistantToggle = document.querySelector("#assistantToggle");
+const assistantPanel = document.querySelector("#assistantPanel");
+const assistantInput = document.querySelector("#assistantInput");
+const assistantForm = document.querySelector("#assistantForm");
+const assistantMessages = document.querySelector("#assistantMessages");
 const jobList = document.querySelector("#jobList");
 const stats = document.querySelector("#stats");
 const search = document.querySelector("#search");
@@ -314,6 +319,67 @@ function setView(view) {
   render();
 }
 
+function addAssistantMessage(message, sender) {
+  const bubble = document.createElement("div");
+  bubble.className = `assistant-message ${sender === "user" ? "assistant-user" : "assistant-reply"}`;
+  bubble.textContent = message;
+  assistantMessages.appendChild(bubble);
+  assistantMessages.scrollTop = assistantMessages.scrollHeight;
+}
+
+function answerAssistantQuestion(question) {
+  const text = question.toLowerCase();
+  const wantsNewItem = /\b(new|create|add|register)\b/.test(text);
+
+  if (/\b(status|update|change|track)\b/.test(text) && /\b(job|repair|card)\b/.test(text)) {
+    setView("jobs");
+    addAssistantMessage("Job Cards shows each repair's status. Use the status menu on a job card to update it. To complete the customer handover, use Sign Out.", "assistant");
+    return;
+  }
+
+  if (/\b(job card|job cards|repair request)\b/.test(text)) {
+    setView("jobs");
+    if (wantsNewItem) {
+      openModalButton.click();
+      addAssistantMessage("I opened a new job card. Complete the complainant and equipment details, choose a priority, then create the card.", "assistant");
+    } else {
+      addAssistantMessage("Job Cards lists repair requests. Use the search and status filter there, or choose New Job Card to record a request.", "assistant");
+    }
+    return;
+  }
+
+  if (/\b(equipment|asset|inventory)\b/.test(text)) {
+    setView("equipment");
+    if (wantsNewItem) {
+      openModalButton.click();
+      addAssistantMessage("I opened the equipment form. Enter the asset tag, equipment details, location, and condition.", "assistant");
+    } else {
+      addAssistantMessage("Equipment opens the asset inventory. Search by asset tag, model, serial number, or location; use Add Equipment to register an asset.", "assistant");
+    }
+    return;
+  }
+
+  if (/\b(sign.?out|handover|hand.?over|collect|collection)\b/.test(text)) {
+    setView("signout");
+    addAssistantMessage("Sign Out is where a technician records the repair, signs the job card, and records who received the equipment.", "assistant");
+    return;
+  }
+
+  if (/\b(record|records|report|export|csv)\b/.test(text)) {
+    setView("records");
+    addAssistantMessage("Maintenance Records lists repair history. Use Export Records in the top-right to download a CSV.", "assistant");
+    return;
+  }
+
+  if (/\b(dashboard|home|overview)\b/.test(text)) {
+    setView("dashboard");
+    addAssistantMessage("The Dashboard gives you a summary of open repairs, work in progress, jobs ready for collection, and equipment needing attention.", "assistant");
+    return;
+  }
+
+  addAssistantMessage("I can help you get around the app. Ask about Job Cards, Equipment, Records, Sign Out, or the Dashboard. You can also say “create a job card” or “add equipment.”", "assistant");
+}
+
 function exportRecords() {
   const columns = ["Job Card", "Received", "Complainant", "Rank", "Service Number", "Unit", "Contact Phone", "Equipment Type", "Equipment", "Serial Number", "Priority", "DVD/CD-ROM", "Memory Type", "Memory Size", "HDD Type", "HDD Size", "Cartridge Present", "Cartridge Type", "Complaint", "Diagnosis", "Action Taken", "Assigned Technicians", "Signed Out By", "Sign Out Date/Time", "Receiver Name", "Receiver Rank", "Receiver Service Number", "Receiver Unit", "Receiver Contact Phone", "Collection Remarks", "Status"];
   const rows = jobs.map(job => [job.id, job.received, job.complainant, job.rank, job.serviceNumber, job.unit, job.contactPhone, job.equipmentType, job.equipment, job.serialNumber, job.priority || "Normal", job.dvdCdRom, job.memoryType, job.memorySize, job.hddType, job.hddSize, job.cartridgePresent, job.cartridgeType, job.complaint, job.diagnosis, job.actionTaken, job.assignedTechnicians, job.signedOutBy, job.signOutDateTime, job.receiverName, job.receiverRank, job.receiverServiceNumber, job.receiverUnit, job.receiverContactPhone, job.collectionRemarks, job.status]);
@@ -391,6 +457,43 @@ document.querySelectorAll("nav a").forEach(link =>
     setView(link.dataset.view);
   })
 );
+
+assistantToggle.addEventListener("click", () => {
+  const isOpening = assistantPanel.hidden;
+  assistantPanel.hidden = !isOpening;
+  assistantToggle.setAttribute("aria-expanded", String(isOpening));
+  if (isOpening) assistantInput.focus();
+});
+
+document.querySelector("#assistantClose").addEventListener("click", () => {
+  assistantPanel.hidden = true;
+  assistantToggle.setAttribute("aria-expanded", "false");
+  assistantToggle.focus();
+});
+
+assistantForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const question = assistantInput.value.trim();
+  if (!question) return;
+  addAssistantMessage(question, "user");
+  assistantInput.value = "";
+  answerAssistantQuestion(question);
+  assistantInput.focus();
+});
+
+assistantMessages.addEventListener("click", event => {
+  const prompt = event.target.closest("[data-assistant-prompt]");
+  if (!prompt) return;
+  assistantInput.value = prompt.dataset.assistantPrompt;
+  assistantForm.requestSubmit();
+});
+
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || assistantPanel.hidden || modal.open || equipmentModal.open) return;
+  assistantPanel.hidden = true;
+  assistantToggle.setAttribute("aria-expanded", "false");
+  assistantToggle.focus();
+});
 
 dashboardPage.addEventListener("click", event => {
   const button = event.target.closest("[data-dashboard-view]");
